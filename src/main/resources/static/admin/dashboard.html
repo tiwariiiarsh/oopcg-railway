@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="/static/bootstrap.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      background-color: #f8f9fa;
+    }
+    .content-wrapper { flex: 1; display: flex; }
+    .sidebar {
+      width: 220px;
+      background-color: #0d6efd;
+      padding: 20px;
+      color: white;
+    }
+    .sidebar h4 {
+      font-weight: bold;
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+    .sidebar button {
+      margin-bottom: 12px;
+    }
+    .main-content {
+      flex: 1;
+      padding: 30px;
+    }
+    .card {
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      background-color: white;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+    .hidden { display: none; }
+    .alert { margin-bottom: 20px; }
+    .table thead { background-color: #007bff; color: white; }
+    .table td, .table th { text-align: center; vertical-align: middle; }
+    .footer {
+      background-color: #f1f1f1;
+      text-align: center;
+      padding: 10px;
+      font-size: 14px;
+      border-top: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="/">🚆 Railway Reservation</a>
+      <a href="/admin/logout" class="btn btn-danger">Logout</a>
+    </div>
+  </nav>
+
+  <div class="content-wrapper">
+    <div class="sidebar">
+      <h4>Menu</h4>
+      <button class="btn btn-light w-100" onclick="showSection('addTrain')">➕ Add Train</button>
+      <button class="btn btn-light w-100" onclick="showSection('addRoute')">🧭 Add Route</button>
+      <button class="btn btn-light w-100" onclick="showSection('viewTrains')">📋 View Trains</button>
+      <button class="btn btn-light w-100" onclick="showSection('viewRoutes')">📍 View Routes</button>
+    </div>
+
+    <div class="main-content">
+      <!-- Add Train -->
+      <div id="addTrain-section" class="card">
+        <h3 class="mb-3">Add New Train</h3>
+        <div id="trainMessage" class="alert alert-warning d-none"></div>
+        <form action="/admin/addTrain" method="post" onsubmit="return storeTrainMessage();">
+          <div class="form-group mb-2"><label>Train Number:</label><input type="number" name="trainNumber" class="form-control" required /></div>
+          <div class="form-group mb-2"><label>Train Name:</label><input type="text" name="trainName" class="form-control" required /></div>
+          <div class="form-group mb-2"><label>Source:</label><input type="text" name="source" class="form-control" required /></div>
+          <div class="form-group mb-2"><label>Destination:</label><input type="text" name="destination" class="form-control" required /></div>
+          <div class="form-group mb-3"><label>Seats Available:</label><input type="number" name="seatsAvailable" class="form-control" required /></div>
+          <button type="submit" class="btn btn-success">Add Train</button>
+        </form>
+      </div>
+
+      <!-- Add Route -->
+      <div id="addRoute-section" class="card hidden">
+        <h3 class="mb-3">Add New Route</h3>
+        <div id="routeMessage" class="alert alert-warning d-none"></div>
+        <form action="/admin/addRoute" method="post" onsubmit="return storeRouteMessage();">
+          <div class="form-group mb-2"><label>Train Number:</label><input type="number" name="trainNumber" class="form-control" required /></div>
+          <div class="form-group mb-2"><label>Source:</label><input type="text" name="source" class="form-control" required /></div>
+          <div class="form-group mb-2"><label>Destination:</label><input type="text" name="destination" class="form-control" required /></div>
+          <div class="form-group mb-3"><label>Stops (comma separated):</label><input type="text" name="stops" class="form-control" /></div>
+          <button type="submit" class="btn btn-success">Add Route</button>
+        </form>
+      </div>
+
+      <!-- View Trains -->
+      <div id="viewTrains-section" class="card hidden">
+        <h3 class="mb-3">All Trains</h3>
+        <table class="table table-striped">
+          <thead>
+            <tr><th>Train No.</th><th>Name</th><th>Source</th><th>Destination</th><th>Seats</th></tr>
+          </thead>
+          <tbody id="trainTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- View Routes -->
+      <div id="viewRoutes-section" class="card hidden">
+        <h3 class="mb-3">All Routes</h3>
+        <table class="table table-striped">
+          <thead>
+            <tr><th>Train No.</th><th>Source</th><th>Destination</th><th>Stops</th></tr>
+          </thead>
+          <tbody id="routeTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">&copy; 2025 Railway Reservation System | All Rights Reserved</footer>
+
+  <script>
+    function showSection(section) {
+      document.querySelectorAll('.card').forEach(div => div.classList.add("hidden"));
+      document.getElementById(section + '-section')?.classList.remove("hidden");
+
+      if (section === 'viewTrains') fetchTrains();
+      if (section === 'viewRoutes') fetchRoutes();
+    }
+
+    async function fetchTrains() {
+      const response = await fetch('/trains');
+      const trains = await response.json();
+      const tbody = document.getElementById("trainTableBody");
+      tbody.innerHTML = trains.map(t => `
+        <tr>
+          <td>${t.trainNumber}</td>
+          <td>${t.trainName}</td>
+          <td>${t.source}</td>
+          <td>${t.destination}</td>
+          <td>${t.seatsAvailable}</td>
+        </tr>
+      `).join('');
+    }
+
+	async function fetchRoutes() {
+	  const response = await fetch('/admin/routes');
+	  const routes = await response.json();
+	  const tbody = document.getElementById("routeTableBody");
+	  tbody.innerHTML = routes.map(route => `
+	    <tr>
+	      <td>${route.train.trainNumber}</td>
+	      <td>${route.train.trainName}</td>
+	      <td>${route.source}</td>
+	      <td>${route.destination}</td>
+	      <td>${route.stops.join(', ')}</td>
+	    </tr>
+	  `).join('');
+	}
+
+    function storeTrainMessage() {
+      const number = document.querySelector('[name="trainNumber"]').value;
+      sessionStorage.setItem("trainMessage", `🚨 Train number ${number} might already exist or be processed!`);
+      return true;
+    }
+
+    function storeRouteMessage() {
+      const number = document.querySelector('[name="trainNumber"]').value;
+      sessionStorage.setItem("routeMessage", `✅ Route processing for train number ${number}`);
+      return true;
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      const trainMsg = sessionStorage.getItem("trainMessage");
+      if (trainMsg) {
+        const div = document.getElementById("trainMessage");
+        div.innerText = trainMsg;
+        div.classList.remove("d-none");
+        sessionStorage.removeItem("trainMessage");
+        setTimeout(() => div.classList.add("d-none"), 5000);
+      }
+
+      const routeMsg = sessionStorage.getItem("routeMessage");
+      if (routeMsg) {
+        const div = document.getElementById("routeMessage");
+        div.innerText = routeMsg;
+        div.classList.remove("d-none");
+        sessionStorage.removeItem("routeMessage");
+        setTimeout(() => div.classList.add("d-none"), 5000);
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const routeMsgParam = urlParams.get("routeMsg");
+      if (routeMsgParam) {
+        const div = document.getElementById("routeMessage");
+        div.innerText = decodeURIComponent(routeMsgParam);
+        div.classList.remove("d-none");
+        setTimeout(() => div.classList.add("d-none"), 5000);
+        showSection('addRoute');
+      }
+    });
+  </script>
+</body>
+</html>
